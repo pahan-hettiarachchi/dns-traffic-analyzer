@@ -15,7 +15,6 @@ hide command-and-control traffic and leak data.
 
 
 
-![Dashboard showing tunneling and DGA alerts](docs/dashboard.png)
 
 ## Features
 
