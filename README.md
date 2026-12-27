@@ -15,11 +15,10 @@ hide command-and-control traffic and leak data.
 https://github.com/user-attachments/assets/de828096-4f25-43c5-a316-6130c0437f3e
 
 ## Screenshots
-
-![DNS Traffic Analyzer Screenshot 1](screenshots/Screenshot%202026-12-27%20233545.png) ![DNS Traffic Analyzer Screenshot 2](screenshots/Screenshot%202026-12-27%20233852.png)![DNS Traffic Analyzer Screenshot 2](screenshots/Screenshot%202026-12-27%20233852.png)
-
-![DNS Traffic Analyzer Screenshot 3](screenshots/Screenshot%202026-12-27%20233912.png) ![DNS Traffic Analyzer Screenshot 4](screenshots/Screenshot%202026-12-27%20233951.png)
-
+| | |
+| --- | --- |
+| ![DNS Traffic Analyzer Screenshot 1](screenshots/Screenshot%202026-12-27%20233545.png) | ![DNS Traffic Analyzer Screenshot 2](screenshots/Screenshot%202026-12-27%20233852.png)![DNS Traffic Analyzer Screenshot 2] |
+| ![DNS Traffic Analyzer Screenshot 3](screenshots/Screenshot%202026-12-27%20233912.png) | ![DNS Traffic Analyzer Screenshot 4](screenshots/Screenshot%202026-12-27%20233951.png) |
 
 ## Features
 
