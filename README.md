@@ -11,7 +11,7 @@ A command-line tool that reads a packet capture and flags signs of **DNS tunneli
 and **algorithmically generated domains (DGA)**, two techniques malware uses to
 hide command-and-control traffic and leak data.
 
-## Demo = https://github.com/user-attachments/assets/de828096-4f25-43c5-a316-6130c0437f3e
+# Demo = https://github.com/user-attachments/assets/de828096-4f25-43c5-a316-6130c0437f3e
 
 ![Dashboard showing tunneling and DGA alerts](docs/dashboard.png)
 
