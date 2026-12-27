@@ -1,4 +1,4 @@
-DNS Traffic Analyzer
+# DNS Traffic Analyzer
 
 [![CI](https://github.com/pahan-hettiarachchi/dns-traffic-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/pahan-hettiarachchi/dns-traffic-analyzer/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white)
@@ -39,7 +39,18 @@ flowchart LR
     B --> D[DGA detector]
     C --> E[Scored findings]
     D --> E
-DetectorSignalsTunneling (per domain, 10+ queries)subdomain length, entropy, unique subdomain count, TXT/NULL shareDGA (per domain)letter-pair likelihood, entropy, vowel ratio, digit mix, length, NXDOMAINDGA burst (per host)10 or more different non-existent domainsQuick startBashgit clone [https://github.com/pahan-hettiarachchi/dns-traffic-analyzer.git](https://github.com/pahan-hettiarachchi/dns-traffic-analyzer.git)
+```
+
+| Detector | Signals |
+|---|---|
+| Tunneling (per domain, 10+ queries) | subdomain length, entropy, unique subdomain count, TXT/NULL share |
+| DGA (per domain) | letter-pair likelihood, entropy, vowel ratio, digit mix, length, NXDOMAIN |
+| DGA burst (per host) | 10 or more different non-existent domains |
+
+## Quick start
+
+```bash
+git clone https://github.com/pahan-hettiarachchi/dns-traffic-analyzer.git
 cd dns-traffic-analyzer
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
@@ -47,7 +58,12 @@ pip install -r requirements.txt
 
 python -m scripts.generate_sample
 python -m dnsanalyzer samples/demo.pcap --json report.json
-Example output (shortened)PlaintextAnalyzed 165 DNS queries, 27 finding(s)
+```
+
+## Example output (shortened)
+
+```text
+Analyzed 165 DNS queries, 27 finding(s)
 
 [100] TUNNELING  tunnel-demo.test
       clients: 10.0.0.20  queries: 40
@@ -55,11 +71,70 @@ Example output (shortened)PlaintextAnalyzed 165 DNS queries, 27 finding(s)
 [ 85] DGA-BURST  10.0.0.30
       clients: 10.0.0.30  queries: 25
       why: 25 different non-existent domains requested
-Live dashboardBashpython -m scripts.generate_sample
+```
+
+## Live dashboard
+
+```bash
+python -m scripts.generate_sample
 python -m dnsanalyzer.dashboard --replay samples/demo.pcap
-Open http://127.0.0.1:8000. The page refreshes every second with query rates,query types, alerts and the latest lookups. The demo takes about a minute:normal browsing first, then tunneling, then random domains.To watch your own traffic:Bashsudo .venv/bin/python -m dnsanalyzer.dashboard --live    # Linux / macOS
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The page refreshes every second with query rates,
+query types, alerts and the latest lookups. The demo takes about a minute:
+normal browsing first, then tunneling, then random domains.
+
+To watch your own traffic:
+
+```bash
+sudo .venv/bin/python -m dnsanalyzer.dashboard --live    # Linux / macOS
 python -m dnsanalyzer.dashboard --live                   # Windows, as Administrator
-Windows needs Npcap. Use --iface NAME to pick an interface.The dashboard is only reachable from your own computer, and it analyzes the mostrecent 5,000 queries.OptionsOptionMeaning--json FILEWrite a JSON report--allowlist FILESkip trusted domains (see allowlist.example.txt)--threshold NMinimum score to report (default 60)Exit codes: 0 nothing found, 1 findings, 2 error.DevelopmentBashpip install -r requirements-dev.txt
+```
+
+Windows needs [Npcap](https://npcap.com/). Use `--iface NAME` to pick an interface.
+The dashboard is only reachable from your own computer, and it analyzes the most
+recent 5,000 queries.
+
+## Options
+
+| Option | Meaning |
+|---|---|
+| `--json FILE` | Write a JSON report |
+| `--allowlist FILE` | Skip trusted domains (see `allowlist.example.txt`) |
+| `--threshold N` | Minimum score to report (default 60) |
+
+Exit codes: `0` nothing found, `1` findings, `2` error.
+
+## Development
+
+```bash
+pip install -r requirements-dev.txt
 pytest
 ruff check .
-LimitationsThese are heuristics. A finding means "investigate", not "infected".Real domains can be flagged, for example msftconnecttest.com.Dictionary-word DGAs and slow, low-volume tunnels can slip through.The language model is trained on a small, English-only word list.Only UDP DNS is read. TCP, DNS over HTTPS and DNS over TLS are not.Only a few two-part suffixes are known, not the full Public Suffix List.Tested on synthetic traffic, so no real-world accuracy figure is claimed.Roadmap[ ] Train the model on a public top-domain list[ ] Use the full Public Suffix List[ ] TCP DNS support[ ] Time-window and beaconing analysisResponsible useOnly analyze traffic you own or have permission to inspect. Captures can containprivate data, so .gitignore keeps them out of the repository.LicenseMIT
+```
+
+## Limitations
+
+- These are heuristics. A finding means "investigate", not "infected".
+- Real domains can be flagged, for example `msftconnecttest.com`.
+- Dictionary-word DGAs and slow, low-volume tunnels can slip through.
+- The language model is trained on a small, English-only word list.
+- Only UDP DNS is read. TCP, DNS over HTTPS and DNS over TLS are not.
+- Only a few two-part suffixes are known, not the full Public Suffix List.
+- Tested on synthetic traffic, so no real-world accuracy figure is claimed.
+
+## Roadmap
+
+- [ ] Train the model on a public top-domain list
+- [ ] Use the full Public Suffix List
+- [ ] TCP DNS support
+- [ ] Time-window and beaconing analysis
+
+## Responsible use
+
+Only analyze traffic you own or have permission to inspect. Captures can contain
+private data, so `.gitignore` keeps them out of the repository.
+
+## License
+
+[MIT](LICENSE)
