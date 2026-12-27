@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNS Traffic Analyzer</title>
+<style>
+  :root {
+    --bg: #090d16;
+    --surface: #111827;
+    --surface-2: #161f33;
+    --border: #243047;
+    --text: #e5ecf6;
+    --muted: #8b9bb4;
+    --accent: #3b82f6;
+    --accent-soft: rgba(59, 130, 246, 0.15);
+    --purple: #8b5cf6;
+    --danger: #f43f5e;
+    --danger-soft: rgba(244, 63, 94, 0.14);
+    --warn: #f59e0b;
+    --warn-soft: rgba(245, 158, 11, 0.14);
+    --ok: #10b981;
+    --ok-soft: rgba(16, 185, 129, 0.14);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 20px 24px 40px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--purple));
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: -0.5px;
+    box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+  }
+
+  h1 { font-size: 18px; margin: 0; font-weight: 600; letter-spacing: -0.02em; }
+  .subtitle { font-size: 12px; color: var(--muted); }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+
+  .dot.live {
+    background: var(--ok);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6);
+    animation: pulse 2s infinite;
+  }
+
+  .dot.error { background: var(--danger); }
+  .dot.paused { background: var(--warn); }
+
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+    70% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  }
+
+  button, .search-input {
+    font: 12px var(--sans);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 12px;
+    transition: border-color .15s, background .15s;
+  }
+
+  button { cursor: pointer; font-weight: 500; }
+  button:hover { background: var(--surface-2); border-color: #384a6b; }
+  button.active { background: var(--accent-soft); border-color: var(--accent); color: #93c5fd; }
+
+  .search-input {
+    min-width: 200px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--muted); }
+
+  /* Grid & Cards */
+  .grid { display: grid; gap: 14px; }
+  .cards { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .two { grid-template-columns: 1.6fr 1fr; }
+
+  @media (max-width: 860px) {
+    .two { grid-template-columns: 1fr; }
+  }
+
+  .box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    overflow: hidden;
+  }
+
+  .box-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  h2 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin: 0;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: relative;
+  }
+
+  .kpi::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: transparent;
+  }
+  .kpi.alert-danger::before { background: var(--danger); }
+  .kpi.alert-warn::before { background: var(--warn); }
+  .kpi.accent::before { background: var(--accent); }
+
+  .num {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+  .kpi.alert-danger .num { color: #fda4af; }
+  .kpi.alert-warn .num { color: #fcd34d; }
+
+  .kpi-meta {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Rate chart */
+  #rate {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 128px;
+    padding-top: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  #rate .bar-col {
+    flex: 1;
+    min-height: 2px;
+    border-radius: 3px 3px 0 0;
+    background: linear-gradient(180deg, #60a5fa, #2563eb);
+    opacity: 0.85;
+    transition: height 0.25s ease, opacity 0.15s;
+    position: relative;
+  }
+  #rate .bar-col.zero {
+    background: var(--surface-2);
+    opacity: 0.7;
+  }
+  #rate .bar-col:hover {
+    opacity: 1;
+    background: linear-gradient(180deg, #93c5fd, #3b82f6);
+  }
+
+  .chart-axis {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Query types */
+  .type-row { margin-bottom: 10px; }
+  .type-row:last-child { margin-bottom: 0; }
+  .type-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    margin-bottom: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .type-name { font-family: var(--mono); font-weight: 600; }
+  .type-track {
+    height: 7px;
+    background: var(--surface-2);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .type-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--purple), #38bdf8);
+    transition: width 0.25s ease;
+  }
+  .type-fill.odd {
+    background: linear-gradient(90deg, var(--warn), var(--danger));
+  }
+
+  /* Filter chips */
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .chip:hover { color: var(--text); }
+  .chip.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: #bfdbfe;
+  }
+
+  /* Tables */
+  .table-wrap { overflow-x: auto; max-height: 440px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td {
+    text-align: left;
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  thead th {
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 600;
+    z-index: 1;
+  }
+  tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
+  tbody tr:last-child td { border-bottom: none; }
+
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .wrap { overflow-wrap: anywhere; }
+  .nowrap { white-space: nowrap; }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .b-tunnel { background: var(--danger-soft); color: #fda4af; border: 1px solid rgba(244,63,94,.3); }
+  .b-burst { background: var(--warn-soft); color: #fcd34d; border: 1px solid rgba(245,158,11,.3); }
+  .b-dga { background: rgba(139,92,246,.15); color: #c4b5fd; border: 1px solid rgba(139,92,246,.3); }
+  .b-nx { background: var(--danger-soft); color: #fda4af; }
+  .b-ok { background: var(--ok-soft); color: #6ee7b7; }
+  .b-type { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); font-family: var(--mono); }
+  .b-type-odd { background: var(--warn-soft); color: #fcd34d; border: 1px solid rgba(245,158,11,.3); font-family: var(--mono); }
+
+  .score-cell { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .score-bar { width: 44px; height: 5px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+  .score-bar div { height: 100%; border-radius: 999px; }
+  .s-high { color: #fda4af; }
+  .s-high .score-bar div { background: var(--danger); }
+  .s-mid { color: #fcd34d; }
+  .s-mid .score-bar div { background: var(--warn); }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 24px 12px;
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand">
+      <div class="brand-icon">DNS</div>
+      <div>
+        <h1>DNS Traffic Analyzer</h1>
+        <div class="subtitle">Real-time tunneling &amp; DGA threat monitor</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <input id="search" class="search-input" type="search" placeholder="Filter domain, client, reason…">
+      <button id="pauseBtn" type="button">Pause</button>
+      <div class="status-pill">
+        <span id="statusDot" class="dot"></span>
+        <span id="status">connecting…</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="grid cards">
+    <div class="box kpi accent">
+      <h2>Total queries</h2>
+      <div class="num" id="total">0</div>
+      <div class="kpi-meta" id="qpsMeta">0 q/s current</div>
+    </div>
+    <div class="box kpi">
+      <h2>Unique clients</h2>
+      <div class="num" id="clients">0</div>
+      <div class="kpi-meta">active in window</div>
+    </div>
+    <div class="box kpi alert-warn">
+      <h2>NXDOMAIN</h2>
+      <div class="num" id="nxdomain">0</div>
+      <div class="kpi-meta" id="nxRate">0% of window</div>
+    </div>
+    <div class="box kpi alert-danger">
+      <h2>Tunneling alerts</h2>
+      <div class="num" id="tunnel">0</div>
+      <div class="kpi-meta">high-entropy / TXT</div>
+    </div>
+    <div class="box kpi alert-danger">
+      <h2>DGA alerts</h2>
+      <div class="num" id="dga">0</div>
+      <div class="kpi-meta" id="dgaBurstMeta">0 burst hosts</div>
+    </div>
+  </section>
+
+  <section class="grid two">
+    <div class="box">
+      <div class="box-head">
+        <h2>Queries per second (last 60 s)</h2>
+        <span class="subtitle" id="peakLabel">Peak: 0 q/s</span>
+      </div>
+      <div id="rate"></div>
+      <div class="chart-axis"><span>60s ago</span><span>30s ago</span><span>now</span></div>
+    </div>
+    <div class="box">
+      <div class="box-head">
+        <h2>Query types</h2>
+        <span class="subtitle">top 6</span>
+      </div>
+      <div id="types"><div class="empty">Waiting for traffic…</div></div>
+    </div>
+  </section>
+
+  <section class="box">
+    <div class="box-head">
+      <h2>Alerts <span class="subtitle" id="findingsCount">(0)</span></h2>
+      <div class="chips" id="kindFilters">
+        <button class="chip active" data-kind="all" type="button">All</button>
+        <button class="chip" data-kind="tunneling" type="button">Tunneling</button>
+        <button class="chip" data-kind="dga-burst" type="button">DGA Burst</button>
+        <button class="chip" data-kind="dga" type="button">DGA</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Score</th>
+            <th>Kind</th>
+            <th>Target</th>
+            <th>Clients</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody id="findings">
+          <tr><td colspan="5" class="empty">No alerts yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="box">
+    <div class="box-head">
+      <h2>Latest queries</h2>
+      <span class="subtitle" id="recentCount">showing 0</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Client</th>
+            <th>Type</th>
+            <th>Name</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody id="recent">
+          <tr><td colspan="4" class="empty">Waiting for DNS queries…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let paused = false;
+let activeKind = "all";
+let lastData = null;
+
+// textContent only: domain names come from the network and are untrusted.
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+function badge(text, cls) {
+  return el("span", text, "badge " + cls);
+}
+
+function kindBadge(kind) {
+  if (kind === "tunneling") return badge("TUNNELING", "b-tunnel");
+  if (kind === "dga-burst") return badge("DGA BURST", "b-burst");
+  return badge("DGA", "b-dga");
+}
+
+function scoreCell(score) {
+  const wrap = el("div", undefined, "score-cell " + (score >= 80 ? "s-high" : "s-mid"));
+  const num = el("span", String(score));
+  const bar = el("div", undefined, "score-bar");
+  const fill = el("div");
+  fill.style.width = Math.min(100, Math.max(0, score)) + "%";
+  bar.append(fill);
+  wrap.append(num, bar);
+  return wrap;
+}
+
+function render(d) {
+  const query = $("search").value.trim().toLowerCase();
+
+  $("status").textContent = paused ? "paused" : d.status;
+  $("statusDot").className = "dot " + (paused ? "paused" : "live");
+
+  $("total").textContent = d.total.toLocaleString();
+  $("clients").textContent = d.clients.toLocaleString();
+  $("nxdomain").textContent = d.nxdomain.toLocaleString();
+
+  const currentQps = d.rate[d.rate.length - 1] || 0;
+  $("qpsMeta").textContent = `${currentQps} q/s current`;
+
+  const winCount = Math.max(1, d.types.reduce((sum, t) => sum + t[1], 0));
+  $("nxRate").textContent = d.total ? `${((d.nxdomain / Math.min(d.total, 5000)) * 100).toFixed(1)}% of window` : "0% of window";
+
+  const tunnelCount = d.findings.filter(f => f.kind === "tunneling").length;
+  const burstCount = d.findings.filter(f => f.kind === "dga-burst").length;
+  const dgaCount = d.findings.filter(f => f.kind.startsWith("dga")).length;
+  $("tunnel").textContent = tunnelCount;
+  $("dga").textContent = dgaCount;
+  $("dgaBurstMeta").textContent = `${burstCount} burst host${burstCount === 1 ? "" : "s"}`;
+
+  // Rate chart
+  const peak = Math.max(1, ...d.rate);
+  $("peakLabel").textContent = `Peak: ${Math.max(0, ...d.rate)} q/s`;
+  $("rate").replaceChildren(...d.rate.map((n, idx) => {
+    const b = el("div", undefined, "bar-col" + (n === 0 ? " zero" : ""));
+    b.style.height = n === 0 ? "2px" : Math.max(6, (n / peak * 100)) + "%";
+    b.title = `${59 - idx}s ago: ${n} queries`;
+    return b;
+  }));
+
+  // Query types
+  if (!d.types.length) {
+    $("types").replaceChildren(el("div", "Waiting for traffic…", "empty"));
+  } else {
+    const top = Math.max(1, ...d.types.map(t => t[1]));
+    $("types").replaceChildren(...d.types.map(([name, n]) => {
+      const row = el("div", undefined, "type-row");
+      const label = el("div", undefined, "type-label");
+      const pct = Math.round((n / winCount) * 100);
+      label.append(el("span", name, "type-name"), el("span", `${n} (${pct}%)`));
+      const track = el("div", undefined, "type-track");
+      const isOdd = name === "TXT" || name === "NULL";
+      const fill = el("div", undefined, "type-fill" + (isOdd ? " odd" : ""));
+      fill.style.width = (n / top * 100) + "%";
+      track.append(fill);
+      row.append(label, track);
+      return row;
+    }));
+  }
+
+  // Findings table
+  const order = { tunneling: 0, "dga-burst": 1, dga: 2 };
+  const filteredFindings = [...d.findings]
+    .sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || b.score - a.score)
+    .filter(f => activeKind === "all" || f.kind === activeKind)
+    .filter(f => !query ||
+      f.target.toLowerCase().includes(query) ||
+      f.clients.join(" ").toLowerCase().includes(query) ||
+      f.reasons.join(" ").toLowerCase().includes(query));
+
+  $("findingsCount").textContent = `(${filteredFindings.length})`;
+  if (!filteredFindings.length) {
+    const tr = el("tr");
+    const td = el("td", query || activeKind !== "all" ? "No matching alerts." : "No alerts detected.", "empty");
+    td.colSpan = 5;
+    tr.append(td);
+    $("findings").replaceChildren(tr);
+  } else {
+    $("findings").replaceChildren(...filteredFindings.map(f => {
+      const tr = el("tr");
+      const tdScore = el("td", undefined, "nowrap");
+      tdScore.append(scoreCell(f.score));
+      const tdKind = el("td", undefined, "nowrap");
+      tdKind.append(kindBadge(f.kind));
+      const tdTarget = el("td", f.target, "mono wrap");
+      const tdClients = el("td", f.clients.join(", "), "mono nowrap");
+      const tdWhy = el("td", f.reasons.join("; "), "wrap");
+      tr.append(tdScore, tdKind, tdTarget, tdClients, tdWhy);
+      return tr;
+    }));
+  }
+
+  // Recent queries table
+  const filteredRecent = d.recent.filter(q =>
+    !query ||
+    q.name.toLowerCase().includes(query) ||
+    q.client.toLowerCase().includes(query) ||
+    q.qtype.toLowerCase().includes(query));
+
+  $("recentCount").textContent = `showing ${filteredRecent.length}`;
+  if (!filteredRecent.length) {
+    const tr = el("tr");
+    const td = el("td", query ? "No matching queries." : "Waiting for DNS queries…", "empty");
+    td.colSpan = 4;
+    tr.append(td);
+    $("recent").replaceChildren(tr);
+  } else {
+    $("recent").replaceChildren(...filteredRecent.map(q => {
+      const tr = el("tr");
+      const tdClient = el("td", q.client, "mono nowrap");
+      const tdType = el("td", undefined, "nowrap");
+      const isOdd = q.qtype === "TXT" || q.qtype === "NULL";
+      tdType.append(badge(q.qtype, isOdd ? "b-type-odd" : "b-type"));
+      const tdName = el("td", q.name, "mono wrap");
+      const tdRes = el("td", undefined, "nowrap");
+      tdRes.append(q.nxdomain ? badge("NXDOMAIN", "b-nx") : badge("OK", "b-ok"));
+      tr.append(tdClient, tdType, tdName, tdRes);
+      return tr;
+    }));
+  }
+}
+
+async function refresh() {
+  if (!paused) {
+    try {
+      const res = await fetch("/data");
+      if (!res.ok) throw new Error(res.statusText);
+      lastData = await res.json();
+      render(lastData);
+    } catch (e) {
+      $("status").textContent = "disconnected";
+      $("statusDot").className = "dot error";
+    }
+  }
+  setTimeout(refresh, 1000);
+}
+
+$("pauseBtn").addEventListener("click", () => {
+  paused = !paused;
+  $("pauseBtn").textContent = paused ? "Resume" : "Pause";
+  $("pauseBtn").classList.toggle("active", paused);
+  if (lastData) render(lastData);
+});
+
+$("search").addEventListener("input", () => {
+  if (lastData) render(lastData);
+});
+
+$("kindFilters").addEventListener("click", e => {
+  const btn = e.target.closest(".chip");
+  if (!btn) return;
+  activeKind = btn.dataset.kind;
+  $("kindFilters").querySelectorAll(".chip").forEach(c => c.classList.toggle("active", c === btn));
+  if (lastData) render(lastData);
+});
+
+refresh();
+</script>
+</body>
+</html>

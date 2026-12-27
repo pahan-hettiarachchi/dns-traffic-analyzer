@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+# never commit real captures: they can contain private data
+*.pcap
+*.pcapng
+report.json

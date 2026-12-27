@@ -1,0 +1,4 @@
+# Trusted registered domains, one per line
+cloudfront.net
+akamaiedge.net
+msftconnecttest.com
